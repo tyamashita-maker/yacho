@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="電子野帳">
+<meta name="theme-color" content="#12171b">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>電子野帳</title>
+<style>
+  :root{
+    color-scheme:light;
+    --chrome:#12171b;
+    --chrome-2:#1b2329;
+    --chrome-3:#242f36;
+    --line:#33424c;
+    --ink:#e8eef2;
+    --ink-dim:#93a4b0;
+    --amber:#f0a03c;
+    --amber-deep:#c97a18;
+    --danger:#e2674f;
+    --ok:#5fc08a;
+    --gothic:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,-apple-system,sans-serif;
+  }
+  html,body{height:100%;}
+  body{
+    margin:0;background:var(--chrome);color:var(--ink);
+    font-family:var(--gothic);font-size:14px;
+    -webkit-text-size-adjust:100%;
+    touch-action:manipulation;overscroll-behavior:none;
+    user-select:none;-webkit-user-select:none;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+    box-sizing:border-box;
+  }
+  [hidden]{display:none!important;}
+  #app{height:100%;display:flex;flex-direction:column;}
+
+  /* ---------- 上のバー ---------- */
+  #bar{
+    flex:0 0 auto;display:flex;gap:6px;align-items:center;
+    padding:6px 8px;background:var(--chrome-2);
+    border-bottom:1px solid var(--line);flex-wrap:wrap;
+  }
+  .nm{
+    background:var(--chrome-3);color:var(--ink);border:1px solid var(--line);
+    border-radius:7px;padding:7px 9px;font:600 14px var(--gothic);
+    width:116px;outline:0;user-select:text;-webkit-user-select:text;
+  }
+  .nm::placeholder{color:var(--ink-dim);font-weight:400;}
+  .nm:focus{border-color:var(--amber);}
+  .btn{
+    background:var(--chrome-3);color:var(--ink);border:1px solid var(--line);
+    border-radius:7px;padding:8px 12px;font:700 14px var(--gothic);
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
+  }
+  .btn:active{background:#2f3d46;}
+  .btn.on{background:var(--amber);border-color:var(--amber-deep);color:#1a1205;}
+  .btn.danger{color:var(--danger);border-color:#5a3029;}
+  .btn.danger.hot{background:var(--danger);color:#fff;border-color:var(--danger);}
+  .btn:disabled{opacity:.35;}
+  .sp{flex:1;}
+
+  /* ---------- 本体 ---------- */
+  #main{flex:1;min-height:0;display:flex;}
+  #cvWrap{flex:1;min-width:0;position:relative;background:#f7f6f3;}
+  #cv{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;}
+  #hint{
+    position:absolute;left:0;right:0;bottom:8px;text-align:center;
+    color:#7b8793;font-size:13px;pointer-events:none;
+  }
+
+  /* ---------- 右の操作パネル ---------- */
+  #side{
+    flex:0 0 288px;display:flex;flex-direction:column;gap:8px;
+    padding:8px;box-sizing:border-box;background:var(--chrome-2);
+    border-left:1px solid var(--line);overflow:auto;
+  }
+  .card{background:var(--chrome-3);border:1px solid var(--line);border-radius:9px;padding:9px 10px;}
+  .ttl{color:var(--ink-dim);font-size:12px;font-weight:700;margin-bottom:5px;}
+  .big{font:800 26px/1.15 var(--gothic);letter-spacing:.5px;}
+  .row2{display:flex;gap:10px;}
+  .row2>div{flex:1;}
+  .good{color:var(--ok);}
+  .bad{color:var(--danger);}
+  .warn{color:var(--amber);}
+  #selTxt{font:800 17px/1.3 var(--gothic);}
+  #selSub{color:var(--ink-dim);font-size:12px;margin-top:3px;}
+  #entry{
+    margin-top:7px;background:#0e1316;border:1px solid var(--line);border-radius:7px;
+    padding:8px 10px;font:800 24px/1.1 ui-monospace,Menlo,monospace;
+    text-align:right;min-height:28px;color:var(--amber);
+  }
+  #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;}
+  #pad .btn{padding:14px 0;font-size:21px;text-align:center;}
+  #pad .btn.wide{grid-column:span 2;font-size:16px;}
+  .mini{display:flex;gap:6px;}
+  .mini .btn{flex:1;padding:7px 0;font-size:13px;text-align:center;}
+
+  /* ---------- 一覧シート ---------- */
+  #sheet{
+    position:fixed;inset:0;background:rgba(6,9,11,.82);
+    display:flex;align-items:center;justify-content:center;padding:18px;z-index:40;
+  }
+  #sheetIn{
+    background:var(--chrome-2);border:1px solid var(--line);border-radius:12px;
+    width:min(560px,100%);max-height:84%;display:flex;flex-direction:column;
+  }
+  #sheetHd{padding:12px 14px;border-bottom:1px solid var(--line);font-weight:800;}
+  #sheetBd{padding:8px;overflow:auto;flex:1;}
+  #sheetFt{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;}
+  .item{
+    display:flex;align-items:center;gap:8px;padding:9px 10px;margin-bottom:6px;
+    background:var(--chrome-3);border:1px solid var(--line);border-radius:8px;
+  }
+  .item b{flex:1;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .item small{color:var(--ink-dim);}
+  .item.cur{border-color:var(--amber);}
+
+  /* ---------- トースト ---------- */
+  #toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);
+    background:#0b0f12;border:1px solid var(--line);color:var(--ink);
+    padding:10px 16px;border-radius:9px;font-weight:700;
+    opacity:0;pointer-events:none;transition:.18s;z-index:60;max-width:86%;text-align:center;
+  }
+  #toast.on{opacity:1;transform:translate(-50%,0);}
+
+  /* 縦向き・狭い画面ではパネルを下に回す */
+  @media (max-aspect-ratio:1/1){
+    #main{flex-direction:column;}
+    #side{flex:0 0 auto;border-left:0;border-top:1px solid var(--line);
+          display:grid;grid-template-columns:1fr 1fr;align-items:start;}
+    #side>.card:first-child{grid-column:span 2;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="bar">
+    <input id="fOwner" class="nm" placeholder="所有者" autocomplete="off">
+    <input id="fBldg" class="nm" placeholder="棟名" autocomplete="off">
+    <button id="bMode" class="btn on">作図</button>
+    <button id="bDiag" class="btn">直交</button>
+    <button id="bClose" class="btn">閉じる</button>
+    <button id="bUndo" class="btn">戻す</button>
+    <button id="bClear" class="btn danger">消去</button>
+    <span class="sp"></span>
+    <button id="bList" class="btn">一覧</button>
+    <button id="bOut" class="btn">書き出す</button>
+  </div>
+
+  <div id="main">
+    <div id="cvWrap">
+      <canvas id="cv"></canvas>
+      <div id="hint">マス目をタップすると、その向きに外郭を1辺引きます</div>
+    </div>
+
+    <div id="side">
+      <div class="card">
+        <div class="ttl">閉合のずれ</div>
+        <div class="row2">
+          <div><div class="ttl">横</div><div id="clsX" class="big">—</div></div>
+          <div><div class="ttl">縦</div><div id="clsY" class="big">—</div></div>
+        </div>
+        <div id="clsNote" class="ttl" style="margin:6px 0 0;">なぞり途中</div>
+      </div>
+
+      <div class="card">
+        <div class="ttl">選んでいる辺</div>
+        <div id="selTxt">—</div>
+        <div id="selSub"></div>
+        <div id="entry"></div>
+      </div>
+
+      <div id="pad">
+        <button class="btn" data-k="7">7</button>
+        <button class="btn" data-k="8">8</button>
+        <button class="btn" data-k="9">9</button>
+        <button class="btn" data-k="4">4</button>
+        <button class="btn" data-k="5">5</button>
+        <button class="btn" data-k="6">6</button>
+        <button class="btn" data-k="1">1</button>
+        <button class="btn" data-k="2">2</button>
+        <button class="btn" data-k="3">3</button>
+        <button class="btn" data-k="0">0</button>
+        <button class="btn" data-k="bs">⌫</button>
+        <button class="btn" data-k="ok">確定</button>
+        <button class="btn wide" data-k="clr">寸法を消す</button>
+        <button class="btn" data-k="next">次の辺</button>
+      </div>
+
+      <div class="card">
+        <div class="ttl" id="cellTtl">1マスの寸法（実測から自動）</div>
+        <div class="mini">
+          <button id="bCell" class="btn">1マス <span id="cellTxt">910</span></button>
+          <button id="bNorth" class="btn">北 <span id="northTxt">↑</span></button>
+          <button id="bRoad" class="btn">道路側</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="sheet" hidden><div id="sheetIn">
+  <div id="sheetHd">図面の一覧</div>
+  <div id="sheetBd"></div>
+  <div id="sheetFt">
+    <button id="bNew" class="btn">新しい図面</button>
+    <span class="sp"></span>
+    <button id="bSheetClose" class="btn">閉じる</button>
+  </div>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var BUILD = "20261217-1";
+
+  /* ======================================================
+     データの持ち方
+
+     外郭は「辺の並び」だけで持つ。
+     seg = { vx, vy, mm }
+       vx,vy : なぞったマス数（整数）。右と下が＋。
+               直交なら片方が0。斜めなら両方入る。
+       mm    : 実測値（mm）。未入力なら null。
+       est   : 閉合から自動計算した推定値（保存しない）
+
+     1マスが何mmかはデータとして持たない。
+     実測が入った辺から逆算して、仮表示にだけ使う。
+     ====================================================== */
+
+  var segs   = [];
+  var closed = false;
+  var sel    = -1;        // 選んでいる辺
+  var diag   = false;     // 斜めモード
+  var drawMode = true;    // true=作図 / false=寸法
+  var north  = 0;         // 0上 1右 2下 3左
+  var road   = -1;        // 道路側の辺
+  var cellMan= 0;         // 手で決めた1マス（0なら自動）
+  var entry  = "";        // テンキーで入力中の文字
+  var cellEdit = false;   // 1マスの寸法を入力中
+  var curId  = "";
+
+  var undoStack = [];
+
+  var $ = function(id){ return document.getElementById(id); };
+  var cv = $("cv"), cx2 = cv.getContext("2d");
+  var fOwner = $("fOwner"), fBldg = $("fBldg");
+
+  /* ---------------- 小物 ---------------- */
+  var tt=null;
+  function toast(msg){
+    var t=$("toast");
+    t.textContent=msg; t.classList.add("on");
+    if(tt)clearTimeout(tt);
+    tt=setTimeout(function(){ t.classList.remove("on"); },1900);
+  }
+  function hyp(a,b){ return Math.sqrt(a*a+b*b); }
+  function sgn(n){ return n>0?1:(n<0?-1:0); }
+  function fmt(n){
+    n=Math.round(n);
+    return (n>0?"+":n<0?"−":"")+Math.abs(n);
+  }
+
+  /* ---------------- 1マスの寸法 ---------------- */
+  function autoCell(){
+    var i,s,h,t=0,n=0;
+    for(i=0;i<segs.length;i++){
+      s=segs[i];
+      if(s.mm!=null){
+        h=hyp(s.vx,s.vy);
+        if(h>0){ t+=s.mm/h; n++; }
+      }
+    }
+    if(!n) return 0;
+    return Math.round(t/n/10)*10;   // 表示が落ち着くよう10mm単位に丸める
+  }
+  function cellNow(){
+    return cellMan || autoCell() || 910;
+  }
+
+  /* ---------------- 未入力の辺を閉合から推定 ---------------- */
+  function solve(){
+    var i,s,h,sx=0,sy=0,mx=[],my=[],dUnknown=false;
+    for(i=0;i<segs.length;i++){ segs[i].est=null; }
+    if(!closed) return;                       // 閉じていないと閉合は条件にならない
+    for(i=0;i<segs.length;i++){
+      s=segs[i]; h=hyp(s.vx,s.vy);
+      if(h===0) continue;
+      if(s.mm==null){
+        if(s.vy===0)      mx.push(i);
+        else if(s.vx===0) my.push(i);
+        else dUnknown=true;                   // 斜めが未入力なら推定しない
+      }else{
+        sx += s.mm*s.vx/h;
+        sy += s.mm*s.vy/h;
+      }
+    }
+    if(dUnknown) return;
+    if(mx.length===1){
+      s=segs[mx[0]];
+      s.est = Math.round(-sx*sgn(s.vx));
+      if(s.est<=0) s.est=null;
+    }
+    if(my.length===1){
+      s=segs[my[0]];
+      s.est = Math.round(-sy*sgn(s.vy));
+      if(s.est<=0) s.est=null;
+    }
+  }
+
+  function lenOf(s){
+    if(s.mm!=null) return s.mm;
+    if(s.est!=null) return s.est;
+    return hyp(s.vx,s.vy)*cellNow();
+  }
+  function isKnown(s){ return s.mm!=null || s.est!=null; }
+
+  /* ---------------- 頂点を計算 ---------------- */
+  function verts(){
+    var p=[{x:0,y:0}], i, s, h, L, x=0, y=0;
+    for(i=0;i<segs.length;i++){
+      s=segs[i]; h=hyp(s.vx,s.vy);
+      if(h===0){ p.push({x:x,y:y}); continue; }
+      L=lenOf(s);
+      x += L*s.vx/h; y += L*s.vy/h;
+      p.push({x:x,y:y});
+    }
+    return p;
+  }
+
+  /* ---------------- 閉合のずれ ---------------- */
+  function resid(){
+    var i,s,h,ex=0,ey=0,miss=0;
+    for(i=0;i<segs.length;i++){
+      s=segs[i]; h=hyp(s.vx,s.vy);
+      if(h===0) continue;
+      if(!isKnown(s)){ miss++; continue; }
+      ex += lenOf(s)*s.vx/h;
+      ey += lenOf(s)*s.vy/h;
+    }
+    return { x:ex, y:ey, miss:miss };
+  }
+
+  /* ======================================================
+     描画
+     ====================================================== */
+  var V = {s:1, ox:0, oy:0};   // mm → 画面
+
+  function fitView(W,H){
+    var p=verts(), i, cell=cellNow();
+    var x0=0,y0=0,x1=0,y1=0;
+    for(i=0;i<p.length;i++){
+      if(p[i].x<x0)x0=p[i].x; if(p[i].x>x1)x1=p[i].x;
+      if(p[i].y<y0)y0=p[i].y; if(p[i].y>y1)y1=p[i].y;
+    }
+    var bw=x1-x0, bh=y1-y0;
+    if(bw<cell*6) { var padw=(cell*6-bw)/2; x0-=padw; x1+=padw; bw=cell*6; }
+    if(bh<cell*6) { var padh=(cell*6-bh)/2; y0-=padh; y1+=padh; bh=cell*6; }
+    var m=58;
+    var s=Math.min((W-m*2)/bw,(H-m*2)/bh);
+    V.s=s;
+    V.ox=W/2 - s*((x0+x1)/2);
+    V.oy=H/2 - s*((y0+y1)/2);
+  }
+  function px(mx){ return V.ox + V.s*mx; }
+  function py(my){ return V.oy + V.s*my; }
+  function toMM(sx,sy){ return { x:(sx-V.ox)/V.s, y:(sy-V.oy)/V.s }; }
+
+  function render(){
+    var dpr=window.devicePixelRatio||1;
+    var W=cv.clientWidth, H=cv.clientHeight;
+    if(!W||!H) return;
+    if(cv.width!==Math.round(W*dpr)){ cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); }
+    var c=cx2;
+    c.setTransform(dpr,0,0,dpr,0,0);
+    c.clearRect(0,0,W,H);
+    c.fillStyle="#f7f6f3"; c.fillRect(0,0,W,H);
+
+    solve();
+    fitView(W,H);
+    var cell=cellNow(), p=verts(), i;
+
+    /* --- 方眼 --- */
+    var step=V.s*cell;
+    if(step>7){
+      c.lineWidth=1;
+      var i0=Math.floor((0-V.ox)/step), i1=Math.ceil((W-V.ox)/step);
+      var j0=Math.floor((0-V.oy)/step), j1=Math.ceil((H-V.oy)/step);
+      for(i=i0;i<=i1;i++){
+        var gx=V.ox+i*step;
+        c.strokeStyle=(i===0)?"#cdd6dd":"#e4e1db";
+        c.beginPath(); c.moveTo(gx+.5,0); c.lineTo(gx+.5,H); c.stroke();
+      }
+      for(i=j0;i<=j1;i++){
+        var gy=V.oy+i*step;
+        c.strokeStyle=(i===0)?"#cdd6dd":"#e4e1db";
+        c.beginPath(); c.moveTo(0,gy+.5); c.lineTo(W,gy+.5); c.stroke();
+      }
+    }
+
+    /* --- 閉合のすき間（始点と終点が離れているとき） --- */
+    if(segs.length>1){
+      var a=p[0], b=p[p.length-1];
+      if(hyp(b.x-a.x,b.y-a.y)>1){
+        c.save();
+        c.strokeStyle="#e2674f"; c.lineWidth=2; c.setLineDash([5,5]);
+        c.beginPath(); c.moveTo(px(b.x),py(b.y)); c.lineTo(px(a.x),py(a.y)); c.stroke();
+        c.restore();
+      }
+    }
+
+    /* --- 辺 --- */
+    for(i=0;i<segs.length;i++){
+      var s=segs[i], A=p[i], B=p[i+1];
+      var known=(s.mm!=null), est=(s.mm==null&&s.est!=null);
+      c.lineWidth = (i===sel)?7:4;
+      c.strokeStyle = (i===sel) ? "#c97a18" : known ? "#1d2327" : est ? "#d2892a" : "#9aa5ae";
+      c.setLineDash(known?[]:est?[9,5]:[3,4]);
+      c.beginPath(); c.moveTo(px(A.x),py(A.y)); c.lineTo(px(B.x),py(B.y)); c.stroke();
+      c.setLineDash([]);
+      if(i===road){
+        var ddx=(B.y-A.y), ddy=-(B.x-A.x), dh=hyp(ddx,ddy);
+        if(dh>0){
+          var off=11/V.s;
+          c.strokeStyle="#3f74c0"; c.lineWidth=3;
+          c.beginPath();
+          c.moveTo(px(A.x+ddx/dh*off),py(A.y+ddy/dh*off));
+          c.lineTo(px(B.x+ddx/dh*off),py(B.y+ddy/dh*off));
+          c.stroke();
+        }
+      }
+    }
+
+    /* --- 頂点 --- */
+    c.fillStyle="#1d2327";
+    for(i=0;i<p.length;i++){
+      c.beginPath(); c.arc(px(p[i].x),py(p[i].y),(i===0?4.5:3),0,6.2832); c.fill();
+    }
+
+    /* --- 寸法の文字 --- */
+    c.font="700 13px "+getComputedStyle(document.body).fontFamily;
+    c.textAlign="center"; c.textBaseline="middle";
+    for(i=0;i<segs.length;i++){
+      var sg=segs[i], P=p[i], Q=p[i+1];
+      var mxp=(px(P.x)+px(Q.x))/2, myp=(py(P.y)+py(Q.y))/2;
+      var vx=px(Q.x)-px(P.x), vy=py(Q.y)-py(P.y), vh=hyp(vx,vy);
+      if(vh<1) continue;
+      var nx=vy/vh*15, ny=-vx/vh*15;
+      var txt = sg.mm!=null ? String(sg.mm)
+              : sg.est!=null ? "("+sg.est+")"
+              : (hyp(sg.vx,sg.vy)+"マス");
+      var tx=mxp+nx, ty=myp+ny;
+      c.lineWidth=4; c.strokeStyle="rgba(247,246,243,.95)";
+      c.strokeText(txt,tx,ty);
+      c.fillStyle = sg.mm!=null ? "#1d2327" : sg.est!=null ? "#a8650f" : "#8a949d";
+      c.fillText(txt,tx,ty);
+    }
+
+    /* --- 方位 --- */
+    drawNorth(c,W,H);
+  }
+
+  function drawNorth(c,W,H){
+    var ax=W-40, ay=42, r=17;
+    var dir=[[0,-1],[1,0],[0,1],[-1,0]][north];
+    c.save();
+    c.strokeStyle="#55616b"; c.fillStyle="#55616b"; c.lineWidth=2;
+    c.beginPath();
+    c.moveTo(ax-dir[0]*r, ay-dir[1]*r);
+    c.lineTo(ax+dir[0]*r, ay+dir[1]*r);
+    c.stroke();
+    var hx=ax+dir[0]*r, hy=ay+dir[1]*r, s=6;
+    c.beginPath();
+    c.moveTo(hx,hy);
+    c.lineTo(hx-dir[0]*s*1.8+dir[1]*s, hy-dir[1]*s*1.8-dir[0]*s);
+    c.lineTo(hx-dir[0]*s*1.8-dir[1]*s, hy-dir[1]*s*1.8+dir[0]*s);
+    c.closePath(); c.fill();
+    c.font="800 13px "+getComputedStyle(document.body).fontFamily;
+    c.textAlign="center"; c.textBaseline="middle";
+    c.fillText("N", ax-dir[0]*(r+11), ay-dir[1]*(r+11));
+    c.restore();
+  }
+
+  /* ======================================================
+     画面の表示を更新
+     ====================================================== */
+  function updateSide(){
+    var r=resid();
+    var ex=$("clsX"), ey=$("clsY"), note=$("clsNote");
+
+    if(!closed){
+      ex.textContent="—"; ey.textContent="—";
+      ex.className="big"; ey.className="big";
+      note.textContent = segs.length ? "なぞり途中（閉じると誤差が出ます）" : "なぞり途中";
+    }else if(r.miss>0){
+      ex.textContent="?"; ey.textContent="?";
+      ex.className="big warn"; ey.className="big warn";
+      note.textContent="未入力が "+r.miss+" 辺あります";
+    }else{
+      ex.textContent=fmt(r.x); ey.textContent=fmt(r.y);
+      var okx=Math.abs(r.x)<1, oky=Math.abs(r.y)<1;
+      ex.className="big "+(okx?"good":"bad");
+      ey.className="big "+(oky?"good":"bad");
+      note.textContent=(okx&&oky)?"閉合しています":"この差だけ合っていません（mm）";
+    }
+
+    var st=$("selTxt"), ss=$("selSub");
+    if(cellEdit){
+      st.textContent="1マスの寸法を入力中";
+      ss.textContent="確定で決定。「寸法を消す」で自動に戻ります";
+    }else if(sel<0||sel>=segs.length){
+      st.textContent="—"; ss.textContent="辺をタップすると選べます";
+    }else{
+      var s=segs[sel];
+      var dname = s.vy===0 ? (s.vx>0?"右へ":"左へ")
+                : s.vx===0 ? (s.vy>0?"下へ":"上へ")
+                : "斜め";
+      st.textContent=(sel+1)+"辺目　"+dname+" "+hyp(s.vx,s.vy).toFixed(s.vx&&s.vy?1:0)+"マス";
+      ss.textContent = s.mm!=null ? ("実測 "+s.mm+" mm")
+                     : s.est!=null ? ("推定 "+s.est+" mm（閉合から計算）")
+                     : "未入力（仮に "+Math.round(hyp(s.vx,s.vy)*cellNow())+" mm で表示）";
+    }
+    $("entry").textContent = entry===""? "" : entry;
+
+    $("bCell").classList.toggle("on", cellEdit);
+    $("cellTxt").textContent = cellNow();
+    $("cellTtl").textContent = "1マスの寸法（"+(cellMan?"手入力":"実測から自動")+"）";
+    $("northTxt").textContent = ["↑","→","↓","←"][north];
+    $("bRoad").classList.toggle("on", road>=0);
+    $("bDiag").textContent = diag? "斜め":"直交";
+    $("bDiag").classList.toggle("on", diag);
+    $("bMode").textContent = drawMode? "作図":"寸法";
+    $("bMode").classList.toggle("on", drawMode);
+    $("bUndo").disabled = !undoStack.length;
+    $("bClose").disabled = closed || segs.length<2;
+    $("hint").textContent = drawMode
+      ? (closed? "閉じました。「寸法」に切り替えて実測を入れてください"
+               : "マス目をタップすると、その向きに外郭を1辺引きます")
+      : "辺をタップして選び、テンキーで実測を入れます";
+  }
+
+  function draw(){ render(); updateSide(); }
+
+  /* ======================================================
+     操作
+     ====================================================== */
+  function snap(){
+    undoStack.push(JSON.stringify({segs:segs,closed:closed,road:road,north:north,cellMan:cellMan}));
+    if(undoStack.length>60) undoStack.shift();
+  }
+  function undo(){
+    if(!undoStack.length) return;
+    var o=JSON.parse(undoStack.pop());
+    segs=o.segs; closed=o.closed; road=o.road; north=o.north; cellMan=o.cellMan;
+    if(sel>=segs.length) sel=segs.length-1;
+    entry="";
+    save(); draw();
+  }
+
+  /* --- 作図：タップで1辺引く --- */
+  function addSeg(mx,my){
+    var p=verts(), last=p[p.length-1], cell=cellNow();
+    var dcx=(mx-last.x)/cell, dcy=(my-last.y)/cell;
+    var vx,vy;
+    if(diag){
+      vx=Math.round(dcx); vy=Math.round(dcy);
+      if(vx===0&&vy===0) return;
+    }else{
+      if(Math.abs(dcx)>=Math.abs(dcy)){ vx=Math.round(dcx); vy=0; if(vx===0) vx=sgn(dcx)||1; }
+      else                            { vy=Math.round(dcy); vx=0; if(vy===0) vy=sgn(dcy)||1; }
+    }
+    snap();
+    segs.push({vx:vx,vy:vy,mm:null,est:null});
+    sel=segs.length-1; entry=""; cellEdit=false;
+    save(); draw();
+  }
+
+  /* --- 寸法：一番近い辺を選ぶ --- */
+  function pickSeg(sx,sy){
+    var p=verts(), i, best=-1, bd=1e9;
+    for(i=0;i<segs.length;i++){
+      var ax=px(p[i].x), ay=py(p[i].y), bx=px(p[i+1].x), by=py(p[i+1].y);
+      var vx=bx-ax, vy=by-ay, L2=vx*vx+vy*vy;
+      var t = L2>0 ? ((sx-ax)*vx+(sy-ay)*vy)/L2 : 0;
+      if(t<0)t=0; if(t>1)t=1;
+      var d=hyp(sx-(ax+vx*t), sy-(ay+vy*t));
+      if(d<bd){ bd=d; best=i; }
+    }
+    if(best>=0&&bd<42){ sel=best; entry=""; cellEdit=false; draw(); }
+  }
+
+  cv.addEventListener("pointerdown",function(e){
+    e.preventDefault();
+    var r=cv.getBoundingClientRect();
+    var sx=e.clientX-r.left, sy=e.clientY-r.top;
+    if(drawMode&&!closed){
+      var m=toMM(sx,sy);
+      addSeg(m.x,m.y);
+    }else{
+      pickSeg(sx,sy);
+    }
+  });
+
+  /* --- 閉じる：原点に戻る辺を足す --- */
+  function closeShape(){
+    if(closed||segs.length<2) return;
+    var i,s,h,gx=0,gy=0;
+    for(i=0;i<segs.length;i++){ gx+=segs[i].vx; gy+=segs[i].vy; }
+    snap();
+    if(gx!==0&&gy!==0&&!diag){
+      segs.push({vx:-gx,vy:0,mm:null,est:null});
+      segs.push({vx:0,vy:-gy,mm:null,est:null});
+    }else if(gx!==0||gy!==0){
+      segs.push({vx:-gx,vy:-gy,mm:null,est:null});
+    }
+    closed=true; drawMode=false; sel=0; entry="";
+    save(); draw();
+    toast("閉じました。実測を入れてください");
+  }
+
+  /* --- テンキー --- */
+  function key(k){
+    if(cellEdit){
+      if(k==="bs"){ entry=entry.slice(0,-1); draw(); return; }
+      if(k==="clr"){ cellMan=0; cellEdit=false; entry=""; save(); draw();
+                     toast("1マスは実測から自動にしました"); return; }
+      if(k==="next"){ cellEdit=false; entry=""; draw(); return; }
+      if(k==="ok"){
+        var cn=parseInt(entry,10); entry=""; cellEdit=false;
+        if(cn>0){ snap(); cellMan=cn; save(); toast("1マス "+cn+" mm"); }
+        draw(); return;
+      }
+      if(entry.length<5){ entry+=k; draw(); }
+      return;
+    }
+    if(k==="next"){
+      if(!segs.length) return;
+      commit();
+      sel=(sel+1)%segs.length; entry=""; draw(); return;
+    }
+    if(sel<0||sel>=segs.length){ toast("先に辺を選んでください"); return; }
+    if(k==="bs"){ entry=entry.slice(0,-1); draw(); return; }
+    if(k==="clr"){ snap(); segs[sel].mm=null; entry=""; save(); draw(); return; }
+    if(k==="ok"){ commit(); draw(); return; }
+    if(entry.length<6){ entry+=k; draw(); }
+  }
+  function commit(){
+    if(sel<0||sel>=segs.length) return;
+    if(entry===""){ return; }
+    var n=parseInt(entry,10);
+    entry="";
+    if(!(n>0)){ toast("数字を入れてください"); return; }
+    snap();
+    segs[sel].mm=n;
+    save();
+  }
+
+  var pad=$("pad");
+  pad.addEventListener("click",function(e){
+    var b=e.target.closest?e.target.closest("[data-k]"):null;
+    if(!b){ return; }
+    key(b.getAttribute("data-k"));
+  });
+
+  /* --- ボタン --- */
+  $("bMode").addEventListener("click",function(){
+    drawMode=!drawMode; entry=""; draw();
+  });
+  $("bDiag").addEventListener("click",function(){ diag=!diag; draw(); });
+  $("bClose").addEventListener("click",closeShape);
+  $("bUndo").addEventListener("click",undo);
+  $("bNorth").addEventListener("click",function(){
+    snap(); north=(north+1)%4; save(); draw();
+  });
+  $("bRoad").addEventListener("click",function(){
+    if(sel<0||sel>=segs.length){ toast("道路に面した辺を選んでから押してください"); return; }
+    snap();
+    road = (road===sel)? -1 : sel;
+    save(); draw();
+    toast(road<0? "道路側を外しました" : (sel+1)+"辺目を道路側にしました");
+  });
+  $("bCell").addEventListener("click",function(){
+    cellEdit=!cellEdit; entry=""; draw();
+    if(cellEdit) toast("テンキーで1マスの寸法を入れて確定（寸法を消す＝自動に戻す）");
+  });
+
+  /* --- 消去は長押し --- */
+  var ct=null;
+  function clearHold(on){
+    var b=$("bClear");
+    if(on){
+      b.classList.add("hot");
+      ct=setTimeout(function(){
+        snap();
+        segs=[]; closed=false; sel=-1; road=-1; entry=""; drawMode=true;
+        b.classList.remove("hot");
+        save(); draw(); toast("全部消しました（戻すで復帰できます）");
+      },800);
+    }else{
+      if(ct){ clearTimeout(ct); ct=null; }
+      b.classList.remove("hot");
+    }
+  }
+  $("bClear").addEventListener("pointerdown",function(e){ e.preventDefault(); clearHold(true); });
+  $("bClear").addEventListener("pointerup",function(){ clearHold(false); });
+  $("bClear").addEventListener("pointerleave",function(){ clearHold(false); });
+  $("bClear").addEventListener("pointercancel",function(){ clearHold(false); });
+
+  /* ======================================================
+     保存（この端末の中だけ。通信なし）
+     ====================================================== */
+  var KEY="yacho.plans.v1";
+  function allPlans(){
+    try{ return JSON.parse(localStorage.getItem(KEY)||"[]"); }catch(e){ return []; }
+  }
+  function writePlans(a){
+    try{ localStorage.setItem(KEY,JSON.stringify(a)); }catch(e){}
+  }
+  function nowId(){
+    return "p"+Date.now()+Math.floor(Math.random()*900+100);
+  }
+  function current(){
+    return {
+      id: curId, owner: fOwner.value, bldg: fBldg.value,
+      segs: segs.map(function(s){ return {vx:s.vx,vy:s.vy,mm:s.mm}; }),
+      closed: closed, north: north, road: road, cellMan: cellMan,
+      at: Date.now()
+    };
+  }
+  var st=null;
+  function flush(){
+    if(st){ clearTimeout(st); st=null; }
+    var a=allPlans(), o=current(), i, hit=-1;
+    for(i=0;i<a.length;i++){ if(a[i].id===o.id) hit=i; }
+    if(hit<0) a.unshift(o); else a[hit]=o;
+    writePlans(a);
+  }
+  function save(now){
+    if(now){ flush(); return; }
+    if(st) clearTimeout(st);
+    st=setTimeout(flush,250);
+  }
+  /* アプリが裏に回る・閉じるときは取りこぼさないよう即保存する */
+  window.addEventListener("pagehide",function(){ flush(); });
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState!=="visible") flush();
+  });
+  function load(o){
+    curId=o.id; fOwner.value=o.owner||""; fBldg.value=o.bldg||"";
+    segs=(o.segs||[]).map(function(s){ return {vx:s.vx,vy:s.vy,mm:(s.mm==null?null:s.mm),est:null}; });
+    closed=!!o.closed; north=o.north||0; road=(o.road==null?-1:o.road);
+    cellMan=o.cellMan||0;
+    sel=-1; entry=""; drawMode=!closed; undoStack=[];
+    draw();
+  }
+  function blank(){
+    curId=nowId(); fOwner.value=""; fBldg.value="";
+    segs=[]; closed=false; north=0; road=-1; cellMan=0;
+    sel=-1; entry=""; drawMode=true; undoStack=[];
+    save(); draw();
+  }
+
+  fOwner.addEventListener("input",save);
+  fBldg.addEventListener("input",save);
+
+  /* --- 一覧 --- */
+  function openSheet(){
+    var a=allPlans(), bd=$("sheetBd"), i;
+    bd.innerHTML="";
+    if(!a.length){ bd.innerHTML='<div class="ttl" style="padding:10px;">まだ何もありません</div>'; }
+    for(i=0;i<a.length;i++){
+      (function(o){
+        var d=document.createElement("div");
+        d.className="item"+(o.id===curId?" cur":"");
+        var nm=(o.owner||"")+(o.owner&&o.bldg?"_":"")+(o.bldg||"");
+        var dt=new Date(o.at||Date.now());
+        var p=function(n){ return (n<10?"0":"")+n; };
+        d.innerHTML='<b></b><small>'+(o.segs?o.segs.length:0)+'辺 '
+                   +p(dt.getMonth()+1)+'/'+p(dt.getDate())+'</small>';
+        d.querySelector("b").textContent = nm || "(名前なし)";
+        var b1=document.createElement("button"); b1.className="btn"; b1.textContent="開く";
+        var b2=document.createElement("button"); b2.className="btn danger"; b2.textContent="削除";
+        b1.addEventListener("click",function(){ load(o); $("sheet").hidden=true; });
+        b2.addEventListener("click",function(){
+          if(!confirm((nm||"この図面")+" を削除します。よろしいですか？")) return;
+          var arr=allPlans().filter(function(x){ return x.id!==o.id; });
+          writePlans(arr);
+          if(o.id===curId) blank();
+          openSheet();
+        });
+        d.appendChild(b1); d.appendChild(b2);
+        bd.appendChild(d);
+      })(a[i]);
+    }
+    $("sheet").hidden=false;
+  }
+  $("bList").addEventListener("click",openSheet);
+  $("bSheetClose").addEventListener("click",function(){ $("sheet").hidden=true; });
+  $("bNew").addEventListener("click",function(){ blank(); $("sheet").hidden=true; toast("新しい図面にしました"); });
+
+  /* ======================================================
+     書き出し
+     ====================================================== */
+  function baseName(){
+    var o=(fOwner.value||"").replace(/[\\\/:*?"<>|\s]/g,"");
+    var b=(fBldg.value||"").replace(/[\\\/:*?"<>|\s]/g,"");
+    var n=(o?o:"所有者未記入")+"_"+(b?b:"棟名未記入");
+    return n+"_平面図(claude)";
+  }
+  function dl(text,name,mime){
+    var blob=new Blob([text],{type:mime||"text/plain;charset=utf-8"});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement("a");
+    a.href=url; a.download=name; a.style.display="none";
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); },1500);
+  }
+
+  /* --- DXF（R12）。JWWで開けるように文字はASCIIだけにする --- */
+  function g(code,val){ return code+"\r\n"+val+"\r\n"; }
+  function num(n){ return (Math.round(n*1000)/1000).toFixed(3); }
+
+  function dxfLine(x1,y1,x2,y2,layer){
+    return g(0,"LINE")+g(8,layer)
+         + g(10,num(x1))+g(20,num(y1))+g(30,"0.0")
+         + g(11,num(x2))+g(21,num(y2))+g(31,"0.0");
+  }
+  function dxfText(x,y,h,rot,s,layer){
+    return g(0,"TEXT")+g(8,layer)
+         + g(10,num(x))+g(20,num(y))+g(30,"0.0")
+         + g(40,num(h))+g(1,s)+g(50,num(rot))
+         + g(72,"1")+g(11,num(x))+g(21,num(y))+g(31,"0.0");
+  }
+
+  function buildDxf(){
+    var p=verts(), i, ent="", th=150;
+    /* DXFはY軸が上向き。画面は下向きなので符号を反転する */
+    function X(v){ return v.x; }
+    function Y(v){ return -v.y; }
+
+    for(i=0;i<segs.length;i++){
+      ent += dxfLine(X(p[i]),Y(p[i]),X(p[i+1]),Y(p[i+1]),"OUTLINE");
+    }
+    /* 閉合していない場合、すき間も線で出して見えるようにする */
+    if(segs.length>1){
+      var a=p[0], b=p[p.length-1];
+      if(hyp(b.x-a.x,b.y-a.y)>1){ ent += dxfLine(X(b),Y(b),X(a),Y(a),"MARK"); }
+    }
+    /* 寸法の文字 */
+    for(i=0;i<segs.length;i++){
+      var s=segs[i], A=p[i], B=p[i+1];
+      var L = isKnown(s) ? lenOf(s) : null;
+      var txt = L==null ? "?" : String(Math.round(L));
+      if(s.mm==null&&s.est!=null) txt="("+txt+")";
+      var mx=(X(A)+X(B))/2, my=(Y(A)+Y(B))/2;
+      var dx=X(B)-X(A), dy=Y(B)-Y(A), h=hyp(dx,dy);
+      if(h<1) continue;
+      var nx=-dy/h, ny=dx/h;                      /* 外側へ少しずらす */
+      var rot=Math.atan2(dy,dx)*180/Math.PI;
+      /* 縦の壁の文字は下から上に読む向きにそろえる */
+      if(rot>90) rot-=180; if(rot<=-90) rot+=180;
+      ent += dxfText(mx+nx*th*1.1, my+ny*th*1.1, th, rot, txt, "DIM");
+    }
+    /* 方位（図形で出す。日本語は入れない） */
+    var x0=0,y0=0,x1=0,y1=0;
+    for(i=0;i<p.length;i++){
+      if(X(p[i])<x0)x0=X(p[i]); if(X(p[i])>x1)x1=X(p[i]);
+      if(Y(p[i])<y0)y0=Y(p[i]); if(Y(p[i])>y1)y1=Y(p[i]);
+    }
+    var ax=x1+1200, ay=y1-400, r=700;
+    var d=[[0,1],[1,0],[0,-1],[-1,0]][north];
+    ent += dxfLine(ax-d[0]*r,ay-d[1]*r,ax+d[0]*r,ay+d[1]*r,"MARK");
+    ent += dxfLine(ax+d[0]*r,ay+d[1]*r,ax+d[0]*r*.6+d[1]*r*.25,ay+d[1]*r*.6-d[0]*r*.25,"MARK");
+    ent += dxfLine(ax+d[0]*r,ay+d[1]*r,ax+d[0]*r*.6-d[1]*r*.25,ay+d[1]*r*.6+d[0]*r*.25,"MARK");
+    ent += dxfText(ax-d[0]*(r+300),ay-d[1]*(r+300),250,0,"N","MARK");
+    /* 道路側 */
+    if(road>=0&&road<segs.length){
+      var A2=p[road], B2=p[road+1];
+      var vx2=X(B2)-X(A2), vy2=Y(B2)-Y(A2), h2=hyp(vx2,vy2);
+      if(h2>0){
+        var ox=vy2/h2*400, oy=-vx2/h2*400;
+        ent += dxfLine(X(A2)+ox,Y(A2)+oy,X(B2)+ox,Y(B2)+oy,"MARK");
+        ent += dxfText((X(A2)+X(B2))/2+ox*1.6,(Y(A2)+Y(B2))/2+oy*1.6,250,
+                        Math.atan2(vy2,vx2)*180/Math.PI,"ROAD","MARK");
+      }
+    }
+
+    var hdr = g(0,"SECTION")+g(2,"HEADER")
+            + g(9,"$ACADVER")+g(1,"AC1009")
+            + g(9,"$INSBASE")+g(10,"0.0")+g(20,"0.0")+g(30,"0.0")
+            + g(9,"$EXTMIN")+g(10,num(x0-2000))+g(20,num(y0-2000))+g(30,"0.0")
+            + g(9,"$EXTMAX")+g(10,num(x1+2000))+g(20,num(y1+2000))+g(30,"0.0")
+            + g(0,"ENDSEC");
+
+    var lay = function(n,col){
+      return g(0,"LAYER")+g(2,n)+g(70,"0")+g(62,col)+g(6,"CONTINUOUS");
+    };
+    var tbl = g(0,"SECTION")+g(2,"TABLES")
+            + g(0,"TABLE")+g(2,"LTYPE")+g(70,"1")
+            + g(0,"LTYPE")+g(2,"CONTINUOUS")+g(70,"0")+g(3,"Solid line")
+            + g(72,"65")+g(73,"0")+g(40,"0.0")
+            + g(0,"ENDTAB")
+            + g(0,"TABLE")+g(2,"LAYER")+g(70,"4")
+            + lay("0","7")+lay("OUTLINE","7")+lay("DIM","3")+lay("MARK","1")
+            + g(0,"ENDTAB")
+            + g(0,"ENDSEC");
+
+    return hdr+tbl
+         + g(0,"SECTION")+g(2,"ENTITIES")+ent+g(0,"ENDSEC")
+         + g(0,"EOF");
+  }
+
+  /* --- CSV（Excelで開く用） --- */
+  function cell(v){
+    v=(v==null)?"":String(v);
+    return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
+  }
+  function buildCsv(){
+    var r=resid(), rows=[], i;
+    rows.push(["所有者",cell(fOwner.value)].join(","));
+    rows.push(["棟名",cell(fBldg.value)].join(","));
+    rows.push(["1マス(mm)",cellNow()+(cellMan?"(手入力)":"(自動)")].join(","));
+    rows.push(["閉合",closed?"閉じている":"なぞり途中"].join(","));
+    rows.push(["横のずれ(mm)",r.miss?"":Math.round(r.x)].join(","));
+    rows.push(["縦のずれ(mm)",r.miss?"":Math.round(r.y)].join(","));
+    rows.push(["未入力の辺",r.miss].join(","));
+    rows.push(["北",["上","右","下","左"][north]].join(","));
+    rows.push(["道路側",road>=0?(road+1)+"辺目":"なし"].join(","));
+    rows.push("");
+    rows.push(["辺","向き","マス数","寸法(mm)","区分"].join(","));
+    for(i=0;i<segs.length;i++){
+      var s=segs[i];
+      var d = s.vy===0 ? (s.vx>0?"右":"左") : s.vx===0 ? (s.vy>0?"下":"上") : "斜め";
+      var kind = s.mm!=null?"実測" : s.est!=null?"推定" : "未入力";
+      var val  = s.mm!=null?s.mm : s.est!=null?s.est : "";
+      rows.push([(i+1),d,hyp(s.vx,s.vy).toFixed(s.vx&&s.vy?2:0),val,kind].join(","));
+    }
+    return "﻿"+rows.join("\r\n")+"\r\n";
+  }
+
+  $("bOut").addEventListener("click",function(){
+    if(!segs.length){ toast("まだ何も描かれていません"); return; }
+    commit();
+    var r=resid();
+    var warn="";
+    if(!closed) warn="まだ閉じていません。";
+    else if(r.miss) warn="未入力の辺が "+r.miss+" あります。";
+    else if(Math.abs(r.x)>=1||Math.abs(r.y)>=1) warn="横 "+fmt(r.x)+" / 縦 "+fmt(r.y)+" ずれています。";
+    if(warn && !confirm(warn+"このまま書き出しますか？")) return;
+    var n=baseName();
+    dl(buildDxf(), n+".dxf", "application/dxf");
+    setTimeout(function(){ dl(buildCsv(), n+".csv", "text/csv;charset=utf-8"); },600);
+    toast("DXFとCSVを書き出しました");
+  });
+
+  /* ======================================================
+     起動
+     ====================================================== */
+  window.addEventListener("resize",function(){ draw(); });
+  window.addEventListener("orientationchange",function(){ setTimeout(draw,250); });
+
+  var lock=null;
+  function keepAwake(){
+    if(!navigator.wakeLock) return;
+    navigator.wakeLock.request("screen").then(function(l){
+      lock=l; l.addEventListener("release",function(){ lock=null; });
+    }).catch(function(){});
+  }
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="visible"&&!lock) keepAwake();
+  });
+
+  var a0=allPlans();
+  if(a0.length) load(a0[0]); else blank();
+  draw();
+  keepAwake();
+
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  }
+
+  window.__yachodbg={
+    state:function(){ return {segs:segs,closed:closed,cell:cellNow(),resid:resid(),build:BUILD}; },
+    dxf:buildDxf, csv:buildCsv, solve:solve, verts:verts, cell:cellNow,
+    view:function(){ return V; }, px:px, py:py,
+    close:closeShape, key:key,
+    sel:function(i){ sel=i; entry=""; draw(); }
+  };
+})();
+</script>
+</body>
+</html>
