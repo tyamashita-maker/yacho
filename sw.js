@@ -1,5 +1,5 @@
 /* 電子野帳 — オフライン用 (20261217-2) */
-var CACHE = "yacho-20261217-2";
+var CACHE = "yacho-20261218-1";
 var CORE = ["./","./index.html","./manifest.webmanifest",
             "./icon-180.png","./icon-192.png","./icon-512.png"];
 
