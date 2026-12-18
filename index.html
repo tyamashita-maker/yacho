@@ -238,7 +238,7 @@
 (function(){
   "use strict";
 
-  var BUILD = "20261218-1";
+  var BUILD = "20261218-2";
 
   /* 建具の種類。DXFに出す名前は半角（JWWで化けないように） */
   var TYPES = [
@@ -337,59 +337,93 @@
   }
 
   /* ======================================================
-     指・ペン
-       1本 … 線を引く／タップで選ぶ
-       2本 … 動かす・拡大（引きかけの線はやめる）
+     ペンと指
+       ペン（Apple Pencil）… 線を引く／タップで選ぶ
+       指 1本 … 図面を動かす／タップで選ぶ
+       指 2本 … 動かす・拡大
+     ペンが紙に付いている間、指はすべて無視する（手のひら対策）
      ====================================================== */
-  var pts={}, npt=0, draw1=null, gest=null;
+  var pts={}, pen=null, pan=null, gest=null;
 
+  function nTouch(){ var n=0,k; for(k in pts) n++; return n; }
+  function isPen(e){ return e.pointerType!=="touch"; }   /* ペンとマウスは引く */
   function local(e){
     var r=cv.getBoundingClientRect();
     return { x:e.clientX-r.left, y:e.clientY-r.top };
   }
+
   cv.addEventListener("pointerdown",function(e){
     e.preventDefault();
     try{ cv.setPointerCapture(e.pointerId); }catch(err){}
     var p=local(e);
-    pts[e.pointerId]=p; npt++;
-    if(npt===1){
+    if(isPen(e)){
+      pts={}; pan=null; gest=null;                       /* 指はやめる */
       var n=snapAt(p.x,p.y);
-      draw1={ sx:p.x, sy:p.y, a:n, b:n, moved:false };
-    }else if(npt===2){
-      draw1=null; startGest();
+      pen={ id:e.pointerId, sx:p.x, sy:p.y, a:n, b:n, moved:false };
+    }else{
+      if(pen) return;                                    /* ペン優先 */
+      pts[e.pointerId]=p;
+      var t=nTouch();
+      if(t===1){ pan={ id:e.pointerId, x:p.x, y:p.y, sx:p.x, sy:p.y, moved:false }; gest=null; }
+      else if(t===2){ pan=null; startGest(); }
     }
     render();
   });
+
   cv.addEventListener("pointermove",function(e){
+    if(isPen(e)){
+      if(!pen||pen.id!==e.pointerId) return;
+      e.preventDefault();
+      var p=local(e);
+      if(!pen.moved && hyp(p.x-pen.sx,p.y-pen.sy)<8) return;
+      pen.moved=true;
+      pen.b=snapAt(p.x,p.y);
+      render();
+      return;
+    }
+    if(pen) return;
     if(!(e.pointerId in pts)) return;
     e.preventDefault();
     pts[e.pointerId]=local(e);
-    if(npt>=2){ moveGest(); render(); return; }
-    if(!draw1) return;
-    var p=pts[e.pointerId];
-    if(!draw1.moved && hyp(p.x-draw1.sx,p.y-draw1.sy)<8) return;
-    draw1.moved=true;
-    draw1.b=snapAt(p.x,p.y);
-    render();
+    if(nTouch()>=2){ moveGest(); render(); return; }
+    if(!pan||pan.id!==e.pointerId) return;
+    var q=pts[e.pointerId];
+    if(!pan.moved && hyp(q.x-pan.sx,q.y-pan.sy)<8) return;
+    pan.moved=true;
+    V.ox+=q.x-pan.x; V.oy+=q.y-pan.y;                    /* 1本指で図面を動かす */
+    pan.x=q.x; pan.y=q.y;
+    placeEd(); render();
   });
+
   function up(e){
-    if(!(e.pointerId in pts)) return;
-    var p=pts[e.pointerId];
-    delete pts[e.pointerId]; npt=Math.max(0,npt-1);
-    if(npt<2) gest=null;
-    if(draw1 && npt===0){
-      if(!draw1.moved){
-        pickAt(p.x,p.y);
+    if(isPen(e)){
+      if(!pen||pen.id!==e.pointerId) return;
+      if(!pen.moved){
+        pickAt(pen.sx,pen.sy);
       }else{
-        var a=draw1.a, b=draw1.b;
+        var a=pen.a, b=pen.b;
         if(a.gx!==b.gx||a.gy!==b.gy){
           snap();
           lns.push({ ax:a.gx, ay:a.gy, bx:b.gx, by:b.gy, mm:null, ds:[] });
           sel=-1; selD=-1; closeEd(); save();
         }
       }
+      pen=null; render();
+      return;
     }
-    if(npt===0) draw1=null;
+    if(!(e.pointerId in pts)) return;
+    var p=pts[e.pointerId];
+    delete pts[e.pointerId];
+    var t=nTouch();
+    if(t<2) gest=null;
+    if(pan&&pan.id===e.pointerId){
+      if(!pan.moved) pickAt(p.x,p.y);                    /* 指でタップ＝選ぶ */
+      pan=null;
+    }
+    if(t===1){                                           /* 2本→1本。残った指で続ける */
+      var k,r=null; for(k in pts) r=k;
+      if(r!==null) pan={ id:+r, x:pts[r].x, y:pts[r].y, sx:pts[r].x, sy:pts[r].y, moved:true };
+    }
     render();
   }
   cv.addEventListener("pointerup",up);
@@ -614,8 +648,8 @@
     for(i=0;i<lns.length;i++) drawDoors(lns[i],i);
     for(i=0;i<lns.length;i++) drawDim(lns[i], i===sel&&selD<0);
 
-    if(draw1&&draw1.moved){
-      var a=draw1.a, b=draw1.b;
+    if(pen&&pen.moved){
+      var a=pen.a, b=pen.b;
       var ax=px(MX(a.gx)), ay=py(MY(a.gy)), bx=px(MX(b.gx)), by=py(MY(b.gy));
       ctx.strokeStyle="#e08a20"; ctx.lineWidth=3.2; ctx.lineCap="round";
       ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
@@ -624,7 +658,7 @@
       if(mm>0) label(String(Math.round(mm)),(ax+bx)/2,(ay+by)/2,bx-ax,by-ay,"#b06a10",true,11);
     }
     drawNorth(W);
-    if(!lns.length&&!draw1) hintEmpty(W,H);
+    if(!lns.length&&!pen) hintEmpty(W,H);
     placeEd();
   }
   function dot(x,y,r2){ ctx.beginPath(); ctx.arc(x,y,r2,0,6.2832); ctx.fill(); }
@@ -729,11 +763,11 @@
     ctx.fillStyle="#9aa29a";
     ctx.textAlign="center"; ctx.textBaseline="middle";
     ctx.font='700 17px '+FONT;
-    ctx.fillText("指かペンでなぞると、線が1本引けます",W/2,H/2-16);
+    ctx.fillText("ペンでなぞると、線が1本引けます",W/2,H/2-16);
     ctx.font='400 13.5px '+FONT;
     ctx.fillText("つなげなくても、閉じなくてもかまいません",W/2,H/2+10);
     ctx.fillText("壁をタップすると、長さと建具を入れられます",W/2,H/2+31);
-    ctx.fillText("2本指で動かす・拡大",W/2,H/2+52);
+    ctx.fillText("指でなぞると図面が動く・2本指で拡大",W/2,H/2+52);
   }
 
   /* ======================================================
